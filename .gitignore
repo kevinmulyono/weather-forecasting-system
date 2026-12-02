@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Project
+.env
+node_modules/
+.next/
+.DS_Store
+ml/data/raw/
