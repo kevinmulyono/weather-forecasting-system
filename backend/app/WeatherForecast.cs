@@ -1,4 +1,4 @@
-namespace backend;
+namespace app;
 
 public class WeatherForecast
 {

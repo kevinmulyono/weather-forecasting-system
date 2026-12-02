@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "j1DzBL0pMeY=",
+  "dgSpecHash": "Y9ZGfFGoSNY=",
   "success": true,
-  "projectFilePath": "C:\\Users\\izzan\\Code\\weather-forecasting-system\\backend\\backend.csproj",
+  "projectFilePath": "c:\\Users\\izzan\\Code\\weather-forecasting-system\\backend\\app\\app.csproj",
   "expectedPackageFiles": [
     "C:\\Users\\izzan\\.nuget\\packages\\microsoft.aspnetcore.openapi\\10.0.14\\microsoft.aspnetcore.openapi.10.0.14.nupkg.sha512",
     "C:\\Users\\izzan\\.nuget\\packages\\microsoft.openapi\\2.12.2\\microsoft.openapi.2.12.2.nupkg.sha512"

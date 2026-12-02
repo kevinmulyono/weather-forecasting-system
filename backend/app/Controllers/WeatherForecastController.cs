@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 
-namespace backend.Controllers;
+namespace app.Controllers;
 
 [ApiController]
 [Route("[controller]")]
