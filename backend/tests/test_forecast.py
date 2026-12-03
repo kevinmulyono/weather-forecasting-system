@@ -6,7 +6,10 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 from ml.src.inference import predict
+from sqlmodel import create_engine
+from sqlalchemy.pool import StaticPool
 
+from app import main
 from app.main import app
 from app.services.ml_service import classify_weather_condition
 
@@ -34,12 +37,17 @@ def test_missing_weather_provider():
     assert client.get("/forecast", params={"city": "Jakarta"}).status_code == 503
 
 
-def test_health_check() -> None:
+def test_health_check(monkeypatch) -> None:
+    engine = create_engine(
+        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    monkeypatch.setattr(main, "get_engine", lambda: engine)
     with TestClient(app) as test_client:
         resp = test_client.get("/health")
         assert resp.status_code == 200
         body = resp.json()
         assert body["status"] == "ok"
+        assert body["database"] == "connected"
         assert body["model_loaded"] is True
 
 
