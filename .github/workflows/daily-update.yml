@@ -15,6 +15,7 @@ jobs:
           BACKEND_URL: ${{ secrets.BACKEND_URL }}
           SCHEDULER_SECRET: ${{ secrets.SCHEDULER_SECRET }}
         run: |
+          test -n "$BACKEND_URL" || { echo "::error::Missing BACKEND_URL"; exit 1; }
           test -n "$SCHEDULER_SECRET"
           curl --proto '=https' --fail-with-body --show-error --silent \
             --max-time 120 --retry 1 --request POST \

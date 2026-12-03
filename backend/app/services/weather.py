@@ -56,8 +56,8 @@ def dashboard(session: Session, city: City):
         WeatherDaily.city_id == city.id,
         WeatherDaily.date.between(today - timedelta(days=14), today),
     ).order_by(WeatherDaily.date)).all()
-    if not history or history[-1].date != today:
-        raise HTTPException(503, "Today's daily summary is not available yet")
+    if not history:
+        raise HTTPException(503, "Recent daily weather is not available yet")
     current = history[-1]
     predictions = session.exec(select(Prediction).where(
         Prediction.city_id == city.id, Prediction.horizon == 1,
