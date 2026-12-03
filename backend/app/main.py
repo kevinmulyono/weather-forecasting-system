@@ -5,16 +5,24 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
+from app.database import get_engine
 from app.routers.forecast import router as forecast_router
 from app.services.ml_service import is_model_loaded, load_model
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Load Kevin's trained model once per application process."""
-    load_model()
-    yield
+    """Initialize shared resources and release the connection pool on shutdown."""
+    engine = get_engine()
+    try:
+        load_model()
+        yield
+    finally:
+        engine.dispose()
 
 
 app = FastAPI(
@@ -41,7 +49,22 @@ app.add_middleware(
 app.include_router(forecast_router)
 
 
-@app.get("/health", tags=["Health"])
-def health_check() -> dict[str, str | bool]:
-    """Health check endpoint."""
-    return {"status": "ok", "model_loaded": is_model_loaded()}
+@app.get("/health", tags=["Health"], response_model=None)
+def health_check() -> dict[str, str | bool] | JSONResponse:
+    """Check database connectivity without exposing connection details."""
+    model_loaded = is_model_loaded()
+    try:
+        with get_engine().connect() as connection:
+            connection.execute(text("SELECT 1"))
+    except (SQLAlchemyError, ValueError):
+        return JSONResponse(
+            status_code=503,
+            content={"status": "error", "database": "disconnected", "model_loaded": model_loaded},
+        )
+
+    body = {
+        "status": "ok" if model_loaded else "error",
+        "database": "connected",
+        "model_loaded": model_loaded,
+    }
+    return body if model_loaded else JSONResponse(status_code=503, content=body)
