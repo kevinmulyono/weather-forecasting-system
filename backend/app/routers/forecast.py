@@ -2,7 +2,8 @@
 
 import os
 
-from fastapi import APIRouter, Header, HTTPException, Query, status
+from fastapi import APIRouter, Header, HTTPException, Query, Request, status
+from ml.src.inference import predict
 
 from app.schemas.forecast import ForecastResponse, InternalUpdateResponse
 from app.services.ml_service import (
@@ -16,6 +17,7 @@ router = APIRouter()
 
 @router.get("/forecast", response_model=ForecastResponse, tags=["Forecast"])
 def get_forecast(
+    request: Request,
     city: str = Query(..., min_length=1, description="City name (Jakarta, Bandung, Surabaya, Medan, Makassar)"),
     days: int = Query(3, ge=1, le=3, description="Forecast horizon in days (1 to 3)"),
 ) -> ForecastResponse:
@@ -28,7 +30,17 @@ def get_forecast(
             detail=f"City '{city}' is not supported. Available cities: {supported}",
         )
 
-    return predict_dummy(city_cfg=city_cfg, days=days)
+    provider = getattr(request.app.state, "get_recent_weather", None)
+    if provider is None:
+        raise HTTPException(503, "Recent weather provider is unavailable")
+    try:
+        history = provider(city_cfg["city"])
+        if history is None or len(history) < 14:
+            raise ValueError("Insufficient weather history")
+        result = predict(history, city=city_cfg["city"], days=days)
+    except (ValueError, OSError, TimeoutError) as exc:
+        raise HTTPException(503, "Unable to forecast with recent weather data") from exc
+    return ForecastResponse.model_validate(result)
 
 
 @router.post("/internal/update", response_model=InternalUpdateResponse, tags=["Internal"])

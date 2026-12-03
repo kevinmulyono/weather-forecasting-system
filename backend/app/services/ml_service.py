@@ -6,6 +6,8 @@ from datetime import datetime, timedelta
 from typing import TypedDict
 from zoneinfo import ZoneInfo
 
+from ml.src.inference import is_model_loaded as is_model_loaded, load_model as load_model
+
 from app.schemas.forecast import (
     ForecastItem,
     ForecastResponse,
@@ -74,20 +76,6 @@ SUPPORTED_CITIES: dict[str, CityConfig] = {
     },
 }
 
-_MODEL_LOADED: bool = False
-
-
-def load_model() -> None:
-    """Placeholder model loader called once during FastAPI startup."""
-    global _MODEL_LOADED
-    _MODEL_LOADED = True
-
-
-def is_model_loaded() -> bool:
-    """Return whether the inference model (or dummy placeholder) is ready."""
-    return _MODEL_LOADED
-
-
 def resolve_city(city: str) -> CityConfig | None:
     """Case-insensitive lookup for supported cities."""
     return SUPPORTED_CITIES.get(city.strip().lower())
@@ -106,7 +94,7 @@ def classify_weather_condition(rain_probability: float, precipitation_mm: float)
 
 def predict_dummy(city_cfg: CityConfig, days: int = 3) -> ForecastResponse:
     """Generate deterministic dummy forecasts matching the docs/model_io.md contract."""
-    if not _MODEL_LOADED:
+    if not is_model_loaded():
         load_model()
 
     tz = ZoneInfo(city_cfg["timezone"])

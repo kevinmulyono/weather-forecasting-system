@@ -67,6 +67,8 @@ def _prepare_recent_df(recent_df: pd.DataFrame | list[dict[str, Any]]) -> pd.Dat
         raise ValueError(f"recent_df missing required columns: {missing}")
 
     df["date"] = pd.to_datetime(df["date"])
+    for col in RAW_WEATHER_COLS:
+        df[col] = pd.to_numeric(df[col], errors="coerce")
     df = df.sort_values("date").drop_duplicates(subset=["date"], keep="last").reset_index(drop=True)
 
     # Fallback aman PRD v0.2: jika baris terakhir (forecast_days=1) mengandung null,
@@ -84,6 +86,16 @@ def _prepare_recent_df(recent_df: pd.DataFrame | list[dict[str, Any]]) -> pd.Dat
         raise ValueError(
             f"Need at least {MIN_HISTORY_DAYS} complete days of weather history, got {len(df)}."
         )
+
+    # Reindex ke kalender harian lengkap agar shift(lag) selalu berarti hari kalender
+    full_dates = pd.date_range(df["date"].min(), df["date"].max(), freq="D")
+    if len(full_dates) != len(df):
+        missing_count = len(full_dates) - len(df)
+        logger.warning(
+            "Detected %d missing calendar day(s) in recent_df; reindexing and filling gaps.",
+            missing_count,
+        )
+        df = df.set_index("date").reindex(full_dates).rename_axis("date").reset_index()
 
     if df.tail(MIN_HISTORY_DAYS)[RAW_WEATHER_COLS].isna().any().any():
         logger.warning("Null values detected inside recent history window; applying forward/back fill.")
@@ -109,11 +121,17 @@ def predict(
     Returns:
         Dictionary matching docs/model_io.md and backend ForecastResponse schema.
     """
-    if not isinstance(days, int) or days < 1 or days > 3:
+    if isinstance(days, bool) or not isinstance(days, int) or days < 1 or days > 3:
         raise ValueError("`days` must be an integer between 1 and 3.")
 
     canonical_city = resolve_city_name(city)
-    bundle = _BUNDLE if (_BUNDLE is not None and model_path is None) else load_model(model_path)
+    if model_path is not None:
+        path = Path(model_path)
+        if not path.exists():
+            raise FileNotFoundError(f"Model bundle not found at: {path}")
+        bundle = joblib.load(path)
+    else:
+        bundle = _BUNDLE if _BUNDLE is not None else load_model()
 
     clean_recent = _prepare_recent_df(recent_df)
     feat_df = build_features(clean_recent, city=canonical_city)
