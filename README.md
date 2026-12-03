@@ -92,9 +92,10 @@ Model ML v1.1 **mengalahkan semua baseline di 100% metrik dan horizon**, memilik
 
 ## 3. Model Serving & Testing (Arkan)
 - FastAPI memuat bundle `ml/models/weather_model.joblib` sekali saat startup (`lifespan`) dan mengekspos statusnya di `GET /health` bersama konektivitas database.
-- `GET /forecast?city=Makassar&days=2` memanggil `app.state.get_recent_weather(city)` (minimal 14 hari), meneruskannya ke `ml.src.inference.predict()`, dan memvalidasi output dengan Pydantic `ForecastResponse`. Jika penyedia data belum siap, mengembalikan HTTP `503`.
-- `POST /internal/update` dilindungi header `X-Scheduler-Secret` untuk pembaruan harian 5 kota *(Arkan: update catatan ini setelah cron GitHub Actions & penyimpanan PostgreSQL aktif).*
-- **Hasil Pengujian:** **85 unit & integration tests lulus** (`pytest backend/tests`), termasuk **15 tes paritas otomatis** (`5 kota × days 1..3`) yang memverifikasi output `GET /forecast` 100% identik dengan `ml.src.inference.predict()`.
+- `GET /forecast?city=Makassar&days=2` membaca 14 hari riwayat dari `weather_daily` atau provider sinkron `app.state.get_recent_weather(city)`. Model Kevin menghasilkan JSON yang divalidasi dengan `ForecastResponse`. Setiap horizon disimpan ke `predictions` melalui PostgreSQL UPSERT pada `uq_predictions_identity`.
+- `POST /internal/update` menjalankan alur yang sama untuk lima kota dalam satu transaksi. Kesalahan DB, provider atau data menghasilkan 503 dan transaksi dibatalkan.
+- Workflow `.github/workflows/daily-update.yml` meminta pembaruan pukul 23.00 UTC (06.00 WIB hari berikutnya). Agar jadwal aktif, pasang workflow di default branch, deploy backend, isi GitHub Secrets `BACKEND_URL` (HTTPS) dan `SCHEDULER_SECRET`, serta set secret yang sama di backend.
+- Jalankan `python -m pytest backend/tests -q` dengan konfigurasi PYTHONPATH proyek. Tes lokal memakai SQLite dan memeriksa paritas lima kota serta pengulangan scheduler tanpa duplikasi.
 
 ---
 

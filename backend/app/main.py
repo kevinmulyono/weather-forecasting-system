@@ -11,7 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.database import get_engine
 from app.routers.forecast import router as forecast_router
-from app.services.ml_service import is_model_loaded, load_model
+from ml.src.inference import is_model_loaded, load_model
 
 
 @asynccontextmanager
