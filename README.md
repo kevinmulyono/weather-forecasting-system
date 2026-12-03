@@ -1,18 +1,19 @@
-# weather-forecasting-system
+﻿# weather-forecasting-system
 
-## Model serving (Arkan, minggu 1)
+## Menjalankan API Model v1
 
-`GET /forecast?city=Makassar&days=2` menghasilkan dua prakiraan dummy mulai besok menurut tanggal lokal Makassar (WITA). Jakarta, Bandung, Surabaya, dan Medan memakai WIB. Nama kota mengabaikan kapitalisasi. Parameter `days` menerima 1–3 dan bernilai 3 jika dilewati. Respons berisi `location`, `forecast`, dan `model_info`. Nama model minggu pertama adalah `DummyBaseline`.
-
-Jalankan dari root proyek di PowerShell dengan virtual environment `.venv` yang sudah tersedia.
+Dari root monorepo di PowerShell dengan Python dalam virtual environment proyek:
 
 ```powershell
-cd backend
-..\.venv\Scripts\python.exe -m pip install -r requirements.txt
-..\.venv\Scripts\python.exe -m pytest tests -q -p no:cacheprovider
-..\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+$env:PYTHONPATH = 'backend'
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
+.\.venv\Scripts\python.exe -m ml.src.inference
+.\.venv\Scripts\python.exe -m pytest backend/tests -q -p no:cacheprovider
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
 ```
 
-Buka Swagger di `http://127.0.0.1:8000/docs`. Hasil pengujian lokal minggu 1 adalah 7 tes lulus, mencakup startup, struktur JSON, lima kota, validasi parameter, klasifikasi kondisi cuaca, dan autentikasi endpoint internal.
+FastAPI memuat bundle Kevin saat startup. GET /health membaca status bundle dari modul inference. Swagger tersedia di http://127.0.0.1:8000/docs.
 
-`POST /internal/update` menghitung dummy untuk lima kota dan memerlukan header `X-Scheduler-Secret` yang cocok dengan variabel lingkungan `SCHEDULER_SECRET`. Penjadwalan harian dan penyimpanan hasil menunggu integrasi backend. Setelah serah terima, Arkan akan menghubungkan `get_recent_weather(city)` dari Izzan ke `ml.src.inference.predict(recent_df, city, days)` dari Kevin dan menguji kesamaan hasil API dengan keluaran model.
+GET /forecast?city=Makassar&days=2 memerlukan fungsi sinkron get_recent_weather(city) yang dipasang pada app.state.get_recent_weather. Fungsi menerima nama kota baku dan mengembalikan setidaknya 14 hari data sesuai docs/model_io.md. Endpoint mengirim data tersebut ke predict() dan memvalidasi hasil dengan ForecastResponse. Jika penyedia data belum terpasang, endpoint mengembalikan HTTP 503. Tes menggunakan riwayat dari CSV proyek.
+
+POST /internal/update masih menjalankan simulasi minggu pertama untuk lima kota. Header X-Scheduler-Secret harus cocok dengan SCHEDULER_SECRET. Penjadwalan harian dan penyimpanan PostgreSQL menunggu integrasi backend.
