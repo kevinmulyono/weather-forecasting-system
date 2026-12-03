@@ -137,8 +137,8 @@ result = predict(recent_df=df, city="Jakarta", days=3)
     }
   ],
   "model_info": {
-    "name": "LightGBM",
-    "version": "1.0"
+    "name": "LogisticRegression + Ridge",
+    "version": "1.1"
   }
 }
 ```
@@ -146,6 +146,6 @@ result = predict(recent_df=df, city="Jakarta", days=3)
 ---
 
 ## 7. Catatan Penting Deployment (Arkan & Izzan)
-- Versi `scikit-learn`, `lightgbm`, `xgboost`, `pandas`, `numpy`, dan `joblib` di environment backend **harus sama** dengan yang tertulis di `ml/requirements.txt` (akan dikunci saat Model v1 selesai di Hari ke-10).
-- File model final akan disimpan di `ml/models/weather_model.joblib` dengan **batas ukuran maksimal 20–50 MB** (target LightGBM `< 5 MB`) agar aman di RAM free tier dan *cold start* tetap cepat.
-- **Fallback baris hari berjalan (`forecast_days=1`)**: jika baris terakhir dari Open-Meteo Forecast API mengandung `null`, `ml/src/inference.py` akan melakukan *fallback* aman ke baris sebelumnya dan mencatat *warning* di log.
+- Versi `scikit-learn`, `lightgbm`, `xgboost`, `pandas`, `numpy`, dan `joblib` di environment backend **harus sama** dengan yang sudah dikunci di `ml/requirements.txt`.
+- File model final disimpan di `ml/models/weather_model.joblib` (ukuran aktual **16 KB**, jauh di bawah batas 20–50 MB di PRD v0.2) agar aman di RAM free tier dan *cold start* tetap cepat.
+- **Ketahanan input & fallback (`ml/src/inference.py`)**: otomatis mengonversi tipe `Decimal`/`str` ke numerik, mendeteksi & menambal tanggal bolong (*date gap*) dengan *warning* di log, serta melakukan *fallback* aman ke hari lengkap sebelumnya jika baris hari berjalan (`forecast_days=1`) mengandung `null`.

@@ -1,0 +1,19 @@
+model,CV_MAE,Test_MAE,Test_RMSE,best_params,target,horizon,selected
+Ridge,0.461,0.469,0.601,{'model__alpha': 1.0},temperature,t+1,True
+LightGBM_Tuned,0.476,0.483,0.62,"{'subsample': 0.8, 'reg_lambda': 1.0, 'reg_alpha': 0.1, 'num_leaves': 7, 'n_estimators': 250, 'min_child_samples': 30, 'max_depth': 4, 'learning_rate': 0.02, 'colsample_bytree': 0.85}",temperature,t+1,False
+Ridge,0.559,0.582,0.743,{'model__alpha': 10.0},temperature,t+2,True
+LightGBM_Tuned,0.577,0.593,0.76,"{'subsample': 0.8, 'reg_lambda': 1.0, 'reg_alpha': 5.0, 'num_leaves': 15, 'n_estimators': 150, 'min_child_samples': 80, 'max_depth': 3, 'learning_rate': 0.05, 'colsample_bytree': 0.7}",temperature,t+2,False
+Ridge,0.6,0.632,0.807,{'model__alpha': 10.0},temperature,t+3,True
+LightGBM_Tuned,0.622,0.641,0.818,"{'subsample': 0.8, 'reg_lambda': 1.0, 'reg_alpha': 5.0, 'num_leaves': 15, 'n_estimators': 150, 'min_child_samples': 80, 'max_depth': 3, 'learning_rate': 0.05, 'colsample_bytree': 0.7}",temperature,t+3,False
+Ridge,2.833,3.129,4.015,{'model__alpha': 0.1},humidity,t+1,True
+LightGBM_Tuned,2.907,3.255,4.188,"{'subsample': 0.8, 'reg_lambda': 1.0, 'reg_alpha': 0.1, 'num_leaves': 15, 'n_estimators': 150, 'min_child_samples': 50, 'max_depth': 4, 'learning_rate': 0.03, 'colsample_bytree': 0.85}",humidity,t+1,False
+Ridge,3.595,4.025,5.215,{'model__alpha': 1.0},humidity,t+2,True
+LightGBM_Tuned,3.684,4.299,5.664,"{'subsample': 0.8, 'reg_lambda': 1.0, 'reg_alpha': 0.1, 'num_leaves': 15, 'n_estimators': 150, 'min_child_samples': 50, 'max_depth': 4, 'learning_rate': 0.03, 'colsample_bytree': 0.85}",humidity,t+2,False
+Ridge,3.905,4.439,5.781,{'model__alpha': 0.1},humidity,t+3,True
+LightGBM_Tuned,3.933,4.739,6.266,"{'subsample': 0.8, 'reg_lambda': 5.0, 'reg_alpha': 5.0, 'num_leaves': 15, 'n_estimators': 250, 'min_child_samples': 80, 'max_depth': 5, 'learning_rate': 0.02, 'colsample_bytree': 0.7}",humidity,t+3,False
+Ridge,2.142,1.812,2.314,{'model__alpha': 300.0},wind_speed,t+1,True
+LightGBM_Tuned,2.162,1.82,2.333,"{'subsample': 0.8, 'reg_lambda': 1.0, 'reg_alpha': 0.1, 'num_leaves': 7, 'n_estimators': 250, 'min_child_samples': 30, 'max_depth': 4, 'learning_rate': 0.02, 'colsample_bytree': 0.85}",wind_speed,t+1,False
+Ridge,2.316,1.944,2.502,{'model__alpha': 300.0},wind_speed,t+2,True
+LightGBM_Tuned,2.351,1.962,2.513,"{'subsample': 0.8, 'reg_lambda': 1.0, 'reg_alpha': 5.0, 'num_leaves': 7, 'n_estimators': 250, 'min_child_samples': 30, 'max_depth': 3, 'learning_rate': 0.02, 'colsample_bytree': 0.85}",wind_speed,t+2,False
+Ridge,2.414,1.993,2.6,{'model__alpha': 300.0},wind_speed,t+3,True
+LightGBM_Tuned,2.455,2.029,2.608,"{'subsample': 0.8, 'reg_lambda': 5.0, 'reg_alpha': 1.0, 'num_leaves': 7, 'n_estimators': 250, 'min_child_samples': 80, 'max_depth': 3, 'learning_rate': 0.02, 'colsample_bytree': 0.7}",wind_speed,t+3,False
