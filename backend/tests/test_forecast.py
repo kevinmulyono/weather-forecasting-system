@@ -1,11 +1,37 @@
 """Unit tests for the Week 1 dummy forecast API and JSON contract."""
 
+from pathlib import Path
+
+import pandas as pd
+import pytest
 from fastapi.testclient import TestClient
+from ml.src.inference import predict
 
 from app.main import app
 from app.services.ml_service import classify_weather_condition
 
 client = TestClient(app)
+
+@pytest.fixture
+def history_provider(monkeypatch):
+    path = Path(__file__).resolve().parents[2] / "ml/data/processed/weather_clean_5cities.csv"
+    data = pd.read_csv(path)
+    def recent(city):
+        return data.loc[data["city"] == city].sort_values("date").tail(14)
+    monkeypatch.setattr(app.state, "get_recent_weather", recent, raising=False)
+    return recent
+
+
+@pytest.mark.parametrize("city", ["Jakarta", "Bandung", "Surabaya", "Medan", "Makassar"])
+@pytest.mark.parametrize("days", [1, 2, 3])
+def test_forecast_matches_model(history_provider, city, days):
+    response = client.get("/forecast", params={"city": city, "days": days})
+    assert response.status_code == 200
+    assert response.json() == predict(history_provider(city), city=city, days=days)
+
+
+def test_missing_weather_provider():
+    assert client.get("/forecast", params={"city": "Jakarta"}).status_code == 503
 
 
 def test_health_check() -> None:
@@ -17,10 +43,11 @@ def test_health_check() -> None:
         assert body["model_loaded"] is True
 
 
-def test_forecast_default_days_and_contract() -> None:
+def test_forecast_default_days_and_contract(history_provider) -> None:
     resp = client.get("/forecast", params={"city": "Jakarta"})
     assert resp.status_code == 200
     data = resp.json()
+    assert data == predict(history_provider("Jakarta"), city="Jakarta", days=3)
 
     assert set(data.keys()) == {"location", "forecast", "model_info"}
     assert data["location"] == {
@@ -50,7 +77,7 @@ def test_forecast_default_days_and_contract() -> None:
         assert item["weather_condition"] in valid_conditions
 
 
-def test_forecast_case_insensitive_cities_and_custom_days() -> None:
+def test_forecast_case_insensitive_cities_and_custom_days(history_provider) -> None:
     for city_input, expected_name in [
         ("jakarta", "Jakarta"),
         ("BANDUNG", "Bandung"),

@@ -12,7 +12,7 @@ from app.services.ml_service import is_model_loaded, load_model
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Load ML model (or Week 1 dummy placeholder) once on startup."""
+    """Load Kevin's trained model once per application process."""
     load_model()
     yield
 
@@ -26,7 +26,7 @@ app = FastAPI(
 
 allowed_origins = [
     origin.strip()
-    for origin in os.getenv("ALLOWED_ORIGINS", "http://localhost:3000").split(",")
+    for origin in os.getenv("ALLOWED_ORIGINS", "http://localhost:3000,http://localhost:5173").split(",")
     if origin.strip()
 ]
 
