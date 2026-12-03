@@ -1,0 +1,7 @@
+horizon,model,CV_PR_AUC,Test_F1,Test_PR_AUC,Test_Brier,selected
+t+1,LogisticRegression_Tuned,0.922,0.877,0.924,0.122,True
+t+1,LightGBM_Tuned,0.918,0.876,0.917,0.122,False
+t+2,LogisticRegression_Tuned,0.894,0.866,0.897,0.132,True
+t+2,LightGBM_Tuned,0.891,0.861,0.896,0.135,False
+t+3,LogisticRegression_Tuned,0.886,0.865,0.899,0.136,True
+t+3,LightGBM_Tuned,0.879,0.858,0.896,0.136,False
