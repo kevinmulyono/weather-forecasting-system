@@ -121,6 +121,41 @@ empty; no seed or weather/prediction data was inserted.
 See [the migration report](docs/2026-12-04-supabase-migration.md) for the checks
 performed and the remaining integration work.
 
+## Read-only city and weather API
+
+Both routes query the configured database through SQLModel. They do not seed
+records, fetch Open-Meteo, compute predictions, or change stored data.
+
+| Endpoint | Response |
+| --- | --- |
+| `GET /cities` | `{"cities":[{"city":"...","latitude":0,"longitude":0,"timezone":"..."}]}`; values shown here are structural placeholders |
+| `GET /weather/{city}` | `location`, `today`, and `recent_history`, matching the frontend contract |
+
+Cities are returned in primary-key order using stored metadata, not a hardcoded
+fallback. With no city rows, `/cities` returns HTTP 200 and `{"cities":[]}`.
+The weather endpoint trims the supplied name and ignores capitalization. A city
+not present in the database returns HTTP 404; a stored city without a row for
+today in its own timezone returns HTTP 503. Yesterday's data is not mislabeled as
+today. An invalid stored timezone or database/configuration failure returns a
+generic HTTP 503 without SQL or connection details.
+
+The `today` object maps stored mean/max/min temperatures, precipitation,
+humidity, maximum daily wind speed and surface pressure to the locked API field
+names. Dates remain local to the city; units remain °C, mm, %, km/h and hPa.
+
+`recent_history` includes dates with weather or predictions in the preceding
+14 local calendar days, sorted ascending. Only horizon t+1 is used for comparison.
+If multiple model names/versions exist for a target date, the latest
+`generated_at` wins, followed by highest record ID on ties. This is a display
+selection policy, not proof that predictions were issued before their target
+date or an unbiased evaluation metric. Missing actual/predicted values are
+`null`, never zero; no history gives `[]`.
+
+The two routes are documented automatically in Swagger at `/docs`. Seed the
+five cities and populate daily weather in separate, explicitly authorized work
+before expecting a populated dashboard. This endpoint implementation does not
+include those steps or any changes to `/forecast` or `/internal/update`.
+
 ## Tests
 
 ```powershell
@@ -134,3 +169,7 @@ They do not connect to Supabase or modify its schema.
 Migration tests prohibit database connections and compile PostgreSQL SQL offline.
 SQLite cannot verify PostgreSQL date arithmetic, timestamp timezone storage, or
 RLS: offline checks cover the emitted definitions, not their live enforcement.
+Weather endpoint tests use local records and a fixed clock to verify WIB/WITA,
+JSON mapping, empty/error states, t+1 history selection, read-only SQL and request
+input handling. Remote PostgreSQL connections and socket requests are blocked
+in those tests.

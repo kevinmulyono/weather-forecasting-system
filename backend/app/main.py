@@ -11,6 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.database import get_engine
 from app.routers.forecast import router as forecast_router
+from app.routers.weather import router as weather_router
 from app.services.ml_service import is_model_loaded, load_model
 
 
@@ -47,6 +48,7 @@ app.add_middleware(
 )
 
 app.include_router(forecast_router)
+app.include_router(weather_router)
 
 
 @app.get("/health", tags=["Health"], response_model=None)
