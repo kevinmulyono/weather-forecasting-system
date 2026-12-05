@@ -1,19 +1,33 @@
-"""Unit tests for the Week 1 dummy forecast API and JSON contract."""
+"""Forecast API contract, model parity and scheduler persistence tests."""
 
 from pathlib import Path
 
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
-from ml.src.inference import predict
-from sqlmodel import create_engine
+from ml.src.inference import classify_weather_condition, predict
+from sqlmodel import SQLModel, Session, create_engine, select
+from app.models import City, Prediction
+from app.routers import forecast as routes
+from ml.src.features import CITY_META
 from sqlalchemy.pool import StaticPool
 
 from app import main
 from app.main import app
-from app.services.ml_service import classify_weather_condition
 
 client = TestClient(app)
+
+@pytest.fixture(autouse=True)
+def database(monkeypatch):
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    SQLModel.metadata.create_all(engine)
+    with Session(engine) as session:
+        session.add_all([City(name=name, **meta) for name, meta in CITY_META.items()])
+        session.commit()
+    monkeypatch.setattr(routes, "get_engine", lambda: engine)
+    yield engine
+    engine.dispose()
+
 
 @pytest.fixture
 def history_provider(monkeypatch):
@@ -119,7 +133,7 @@ def test_weather_condition_rules() -> None:
     assert classify_weather_condition(0.24, 0.0) == "Clear"
 
 
-def test_internal_update_auth(monkeypatch) -> None:
+def test_internal_update_auth(monkeypatch, history_provider, database) -> None:
     monkeypatch.delenv("SCHEDULER_SECRET", raising=False)
     assert client.post("/internal/update", headers={"X-Scheduler-Secret": "dev-secret"}).status_code == 401
     monkeypatch.setenv("SCHEDULER_SECRET", "test-only")
@@ -134,3 +148,7 @@ def test_internal_update_auth(monkeypatch) -> None:
     body = authorized.json()
     assert body["status"] == "ok"
     assert len(body["updated_cities"]) == 5
+
+    assert client.post("/internal/update", headers={"X-Scheduler-Secret": "test-only"}).status_code == 200
+    with Session(database) as session:
+        assert len(session.exec(select(Prediction)).all()) == 15

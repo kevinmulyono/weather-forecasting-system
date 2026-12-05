@@ -128,9 +128,9 @@ def test_unseeded_city_is_404(client, name):
     assert isinstance(response.json()["detail"], str)
 
 
-def test_known_city_without_today_is_503(client, cities, fixed_time, db):
+def test_known_city_without_recent_data_is_503(client, cities, fixed_time, db):
     _, session = db
-    add_weather(session, cities[0], date(2026, 12, 3))
+    add_weather(session, cities[0], date(2026, 11, 1))
 
     response = client.get("/weather/Jakarta")
 
@@ -301,3 +301,11 @@ def test_new_routes_are_documented_in_openapi(client):
     assert "/cities" in paths
     assert "/weather/{city}" in paths
     assert paths["/cities"]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
+
+
+def test_missing_today_returns_yesterdays_summary_with_observation_date(client, cities, fixed_time, db):
+    _, session = db
+    add_weather(session, cities[1], date(2026, 12, 4))
+    response = client.get("/weather/Makassar")
+    assert response.status_code == 200
+    assert response.json()["today"]["date"] == "2026-12-04"

@@ -135,8 +135,8 @@ Cities are returned in primary-key order using stored metadata, not a hardcoded
 fallback. With no city rows, `/cities` returns HTTP 200 and `{"cities":[]}`.
 The weather endpoint trims the supplied name and ignores capitalization. A city
 not present in the database returns HTTP 404; a stored city without a row for
-today in its own timezone returns HTTP 503. Yesterday's data is not mislabeled as
-today. An invalid stored timezone or database/configuration failure returns a
+today in its own timezone uses the latest summary from the preceding 14 days,
+retaining its observation date. Missing recent data returns HTTP 503. An invalid stored timezone or database/configuration failure returns a
 generic HTTP 503 without SQL or connection details.
 
 The `today` object maps stored mean/max/min temperatures, precipitation,

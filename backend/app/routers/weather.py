@@ -57,18 +57,18 @@ def get_weather(city: str, session: Session = Depends(read_session)) -> WeatherR
     daily = session.exec(
         select(WeatherDaily).where(
             WeatherDaily.city_id == location.id,
-            WeatherDaily.date == today,
-        )
-    ).one_or_none()
+            WeatherDaily.date.between(today - timedelta(days=14), today),
+        ).order_by(WeatherDaily.date.desc()).limit(1)
+    ).first()
     if daily is None:
-        raise HTTPException(503, "Data cuaca hari ini belum tersedia.")
+        raise HTTPException(503, "Data cuaca terbaru belum tersedia.")
 
     start = today - timedelta(days=14)
     weather_rows = session.exec(
         select(WeatherDaily).where(
             WeatherDaily.city_id == location.id,
             WeatherDaily.date >= start,
-            WeatherDaily.date < today,
+            WeatherDaily.date < daily.date,
         )
     ).all()
     predictions = session.exec(
@@ -76,7 +76,7 @@ def get_weather(city: str, session: Session = Depends(read_session)) -> WeatherR
             Prediction.city_id == location.id,
             Prediction.horizon == 1,
             Prediction.target_date >= start,
-            Prediction.target_date < today,
+            Prediction.target_date < daily.date,
         ).order_by(Prediction.generated_at.desc(), Prediction.id.desc())
     ).all()
 
