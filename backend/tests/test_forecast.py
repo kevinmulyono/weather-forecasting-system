@@ -1,15 +1,13 @@
 """Forecast API contract, model parity and scheduler persistence tests."""
 
-from datetime import datetime, timedelta
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 from ml.src.inference import classify_weather_condition, predict
 from sqlmodel import SQLModel, Session, create_engine, select
-from app.models import City, Prediction, WeatherDaily
+from app.models import City, Prediction
 from app.routers import forecast as routes
 from ml.src.features import CITY_META
 from sqlalchemy.pool import StaticPool
@@ -51,35 +49,6 @@ def test_forecast_matches_model(history_provider, city, days):
 
 def test_missing_weather_provider():
     assert client.get("/forecast", params={"city": "Jakarta"}).status_code == 503
-
-
-def test_cities_returns_supported_locations():
-    response = client.get("/cities")
-    assert response.status_code == 200
-    assert response.json()["cities"] == [
-        {"city": name, **CITY_META[name]} for name in sorted(CITY_META)
-    ]
-
-
-def test_weather_returns_503_without_history():
-    assert client.get("/weather/Makassar").status_code == 503
-
-
-@pytest.mark.parametrize("days_ago", [0, 1])
-def test_weather_returns_latest_summary_with_its_observation_date(database, days_ago):
-    day = datetime.now(ZoneInfo("Asia/Makassar")).date() - timedelta(days=days_ago)
-    with Session(database) as session:
-        city = session.exec(select(City).where(City.name == "Makassar")).one()
-        session.add(WeatherDaily(city_id=city.id, date=day, temperature_2m_mean=28,
-                                 temperature_2m_min=24, temperature_2m_max=31,
-                                 precipitation_sum=2, relative_humidity_2m_mean=80,
-                                 wind_speed_10m_max=10, surface_pressure_mean=1008,
-                                 source="Open-Meteo"))
-        session.commit()
-    response = client.get("/weather/Makassar")
-    assert response.status_code == 200
-    assert response.json()["today"]["date"] == day.isoformat()
-    assert response.json()["today"]["temperature_mean"] == 28
 
 
 def test_health_check(monkeypatch) -> None:

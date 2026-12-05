@@ -14,7 +14,7 @@ from app.database import get_engine
 from app.models import City
 from app.schemas.forecast import ForecastResponse, InternalUpdateResponse
 from ml.src.features import CITY_LIST
-from app.services.weather import dashboard, forecast, location
+from app.services.weather import forecast
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -43,18 +43,6 @@ def find_city(session: Session, name: str) -> City:
     if city is None:
         raise ValueError("Supported city has not been seeded")
     return city
-
-
-@router.get("/cities")
-def cities():
-    with transaction() as session:
-        return {"cities": [location(city) for city in session.exec(select(City).order_by(City.name))]}
-
-
-@router.get("/weather/{city}")
-def weather(city: str):
-    with transaction() as session:
-        return dashboard(session, find_city(session, canonical_name(city)))
 
 
 @router.get("/forecast", response_model=ForecastResponse)
