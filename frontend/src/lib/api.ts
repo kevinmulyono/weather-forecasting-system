@@ -20,7 +20,7 @@ export const isMockMode = USE_MOCK;
 export class ApiError extends Error {
   constructor(
     message: string,
-    public readonly kind: "not_found" | "network" | "timeout" | "server" | "invalid",
+    public readonly kind: "not_found" | "network" | "timeout" | "server" | "unavailable" | "invalid",
   ) {
     super(message);
     this.name = "ApiError";
@@ -139,10 +139,15 @@ async function getJson(path: string, signal?: AbortSignal): Promise<unknown> {
     signal?.removeEventListener("abort", onAbort);
   }
 
+  // Pesan backend kadang berbahasa Inggris ("Unsupported city"), jadi 404 memakai pesan sendiri.
   if (res.status === 404 || res.status === 400) {
-    throw new ApiError(await errorDetail(res, "Kota tidak tersedia."), "not_found");
+    throw new ApiError("Kota ini tidak didukung. Pilih salah satu dari 5 kota yang tersedia.", "not_found");
   }
   if (res.status === 422) throw new ApiError(await errorDetail(res, "Parameter permintaan tidak valid."), "invalid");
+  // 503 = server hidup tetapi data/database belum siap (mis. data cuaca belum di-update hari ini).
+  if (res.status === 503) {
+    throw new ApiError(await errorDetail(res, "Data cuaca sementara belum tersedia. Coba lagi beberapa saat lagi."), "unavailable");
+  }
   if (!res.ok) throw new ApiError(`Server mengembalikan error (${res.status}).`, "server");
 
   try {
@@ -156,7 +161,10 @@ async function getJson(path: string, signal?: AbortSignal): Promise<unknown> {
 async function errorDetail(res: Response, fallback: string): Promise<string> {
   try {
     const body: unknown = await res.json();
-    if (isObj(body) && typeof body.detail === "string") return body.detail;
+    if (isObj(body) && typeof body.detail === "string") {
+      // Pesan internal berbahasa Inggris tidak ditampilkan ke pengguna.
+      return /\b(the|has|not|unable|insufficient|invalid)\b/i.test(body.detail) ? fallback : body.detail;
+    }
   } catch {
     /* abaikan */
   }

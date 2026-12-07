@@ -7,7 +7,7 @@ import { Card, CardHeader } from "./Card";
 import { IconCpu, IconDrop, IconUmbrella, IconWind, WeatherIcon } from "./Icons";
 
 /** Sorotan prediksi ML untuk hari berikutnya (t+1) dibanding ringkasan hari ini. */
-export function NextDayCard({ day, today, modelInfo }: { day: ForecastDay; today: TodaySummary; modelInfo: ModelInfo }) {
+export function NextDayCard({ day, today, refDate, modelInfo }: { day: ForecastDay; today: TodaySummary; refDate: string; modelInfo: ModelInfo }) {
   const { fmt, tDelta } = useTempUnit();
   const meta = conditionMeta(day.weather_condition);
   const delta = tDelta(day.temperature - today.temperature_mean);
@@ -15,7 +15,7 @@ export function NextDayCard({ day, today, modelInfo }: { day: ForecastDay; today
   return (
     <Card className="flex flex-col p-6">
       <CardHeader
-        title={`Prediksi ${relativeDayLabel(day.date, today.date)}`}
+        title={`Prediksi ${relativeDayLabel(day.date, refDate)}`}
         subtitle={day.date}
         right={
           <span className={`whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold ${TONE_CLASS[meta.tone]}`}>
@@ -29,7 +29,7 @@ export function NextDayCard({ day, today, modelInfo }: { day: ForecastDay; today
         <div>
           <p className="text-4xl font-medium text-ink">{fmt(day.temperature)}</p>
           <p className="mt-0.5 text-xs text-ink/70">
-            {delta >= 0 ? "↑" : "↓"} {Math.abs(delta).toFixed(1)}° dari rata-rata hari ini
+            {delta >= 0 ? "↑" : "↓"} {Math.abs(delta).toFixed(1)}° dari rata-rata data terbaru
           </p>
         </div>
       </div>
