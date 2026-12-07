@@ -152,9 +152,124 @@ date or an unbiased evaluation metric. Missing actual/predicted values are
 `null`, never zero; no history gives `[]`.
 
 The two routes are documented automatically in Swagger at `/docs`. Seed the
-five cities and populate daily weather in separate, explicitly authorized work
-before expecting a populated dashboard. This endpoint implementation does not
-include those steps or any changes to `/forecast` or `/internal/update`.
+five cities before expecting a populated dashboard. Daily weather can be
+populated by the authenticated `/internal/update` flow described below.
+
+## Open-Meteo daily provider
+
+`app.services.open_meteo.fetch_daily_weather(city)` accepts a `City` ORM object
+with coordinates and timezone already supplied by the caller. It does not open
+a database session or save anything.
+
+```python
+from app.models import City
+from app.services.open_meteo import fetch_daily_weather
+
+city = City(
+    name="Jakarta",
+    latitude=-6.2088,
+    longitude=106.8456,
+    timezone="Asia/Jakarta",
+)
+rows = fetch_daily_weather(city)
+```
+
+Calling this function makes a real HTTP request. It requests the seven raw
+daily variables from `docs/model_io.md`, `past_days=14`, `forecast_days=1`, and
+explicit city timezone, Celsius, millimeters and km/h units. It returns 15
+chronological dictionaries: a Python `date` plus the seven numeric weather
+columns. Current-day data is an estimated daily aggregate, not an observation
+of the completed day.
+
+The provider rejects incorrect timezone/units, incomplete or nonconsecutive
+date windows, mismatched arrays, nulls, boolean/string values, NaN/infinity,
+and invalid physical ranges. The entire batch fails with `ValueError`; no
+partial result, zero replacement, or imputation is returned. A date-window
+mismatch around local midnight may require a later retry.
+
+HTTP status and network errors, including timeout, propagate as HTTPX errors.
+The explicit 10-second HTTPX setting applies to each timeout phase, not one
+overall deadline. There are no automatic retries or new dependencies.
+
+The provider is called by `/internal/update` through the refresh service below.
+Public `/forecast` still reads stored history without fetching new weather.
+Merely starting the backend does not call Open-Meteo or populate `weather_daily`.
+
+### Validate and save a daily refresh
+
+`app.services.weather.refresh_daily_weather(session, city)` fetches and validates
+the complete batch before upserting `weather_daily` by `(city_id, date)`. It
+returns the number of processed dates (15), including updates, not just inserts.
+The city must already have a stored ID; this function does not seed cities.
+
+The caller must own the transaction. For example, from a configured backend:
+
+```python
+from sqlmodel import Session, select
+
+from app.database import get_engine
+from app.models import City
+from app.services.weather import refresh_daily_weather
+
+with Session(get_engine()) as session, session.begin():
+    city = session.exec(select(City).where(City.name == "Jakarta")).one()
+    count = refresh_daily_weather(session, city)
+```
+
+**Running this example calls the live API and writes to the configured database
+on successful transaction exit.** It has not been run against Supabase as part
+of this implementation.
+
+All seven weather values, `source="open_meteo_forecast"` and a single UTC
+`fetched_at` timestamp are replaced for matching dates, even if the previous
+source differed. Existing record IDs, other cities and dates outside the window
+are preserved. Already-loaded weather objects in the session are refreshed too.
+Current-day values are still estimates, not completed-day observations.
+
+Upstream validation/status/transport failures propagate without writing weather.
+Database failures propagate as well. The function never commits or rolls back;
+the caller's transaction context must roll back on failure. A successful call
+alone does not make the data durable until the caller commits.
+### Trigger weather and forecast updates through the endpoint
+
+`POST /internal/update` now refreshes weather before predicting for each of the
+five supported cities. Supply the existing `X-Scheduler-Secret` header matching
+the backend's `SCHEDULER_SECRET`. Missing/incorrect authentication returns 401
+before fetching or writing anything. There is no request body or city selector.
+
+To try it locally, restart the backend, open `http://localhost:8000/docs`, choose
+`POST /internal/update`, click **Try it out**, enter your configured scheduler
+secret in the header field, then **Execute**. Do not share the secret or paste
+it into committed files.
+
+**This request makes live Open-Meteo calls and writes weather and predictions
+to the database selected by DATABASE_URL, including Supabase if configured.**
+Confirm the target database before executing. The five City records must exist.
+The existing scheduled workflow uses the same endpoint and authentication; when
+deployed, its updates will also fetch and save weather.
+
+One successful request processes 15 weather dates per city (75 upserts total)
+and three predictions per city (15 upserts total). Repeated same-day calls
+update existing identities rather than duplicate them. Forecasts use the latest
+14 stored dates ending on the refreshed local today, so target dates start on
+local tomorrow, including Makassar's different timezone. The internal route
+does not use the optional public-forecast history override.
+
+Weather and predictions for all five cities share one transaction. Any upstream,
+validation, database or inference failure returns generic 503 and rolls back
+the whole request, leaving previously committed records intact. Requests fetch
+the cities sequentially and also run inference; allow time for all five.
+There is no automatic retry or overall request deadline added here.
+
+Successful response:
+
+```json
+{
+  "status": "ok",
+  "updated_cities": ["Jakarta", "Bandung", "Surabaya", "Medan", "Makassar"],
+  "message": "Daily weather and forecasts saved."
+}
+```
 
 ## Tests
 
@@ -173,3 +288,13 @@ Weather endpoint tests use local records and a fixed clock to verify WIB/WITA,
 JSON mapping, empty/error states, t+1 history selection, read-only SQL and request
 input handling. Remote PostgreSQL connections and socket requests are blocked
 in those tests.
+Daily provider tests use HTTPX mock transport and fixed WIB/WITA clocks. They
+block real network/database access and check the emitted request, row mapping,
+validation failures and HTTP errors.
+Refresh tests combine the real provider validator with mocked HTTP and local
+SQLite storage to verify insert/update, stable IDs, isolation, same-session
+freshness, failure handling and caller-owned commit/rollback. PostgreSQL upsert
+SQL and UTC timestamp bindings are checked offline, not against a live server.
+Internal-update integration tests exercise the real refresh/storage/model flow
+with mocked upstream HTTP: all-city success, WIB/WITA anchors, repeated upserts,
+auth isolation, and rollback after late-city upstream or inference failure.

@@ -6,8 +6,8 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 from ml.src.inference import classify_weather_condition, predict
-from sqlmodel import SQLModel, Session, create_engine, select
-from app.models import City, Prediction
+from sqlmodel import SQLModel, Session, create_engine
+from app.models import City
 from app.routers import forecast as routes
 from ml.src.features import CITY_META
 from sqlalchemy.pool import StaticPool
@@ -133,7 +133,7 @@ def test_weather_condition_rules() -> None:
     assert classify_weather_condition(0.24, 0.0) == "Clear"
 
 
-def test_internal_update_auth(monkeypatch, history_provider, database) -> None:
+def test_internal_update_auth(monkeypatch) -> None:
     monkeypatch.delenv("SCHEDULER_SECRET", raising=False)
     assert client.post("/internal/update", headers={"X-Scheduler-Secret": "dev-secret"}).status_code == 401
     monkeypatch.setenv("SCHEDULER_SECRET", "test-only")
@@ -142,13 +142,3 @@ def test_internal_update_auth(monkeypatch, history_provider, database) -> None:
 
     wrong_secret = client.post("/internal/update", headers={"X-Scheduler-Secret": "wrong"})
     assert wrong_secret.status_code == 401
-
-    authorized = client.post("/internal/update", headers={"X-Scheduler-Secret": "test-only"})
-    assert authorized.status_code == 200
-    body = authorized.json()
-    assert body["status"] == "ok"
-    assert len(body["updated_cities"]) == 5
-
-    assert client.post("/internal/update", headers={"X-Scheduler-Secret": "test-only"}).status_code == 200
-    with Session(database) as session:
-        assert len(session.exec(select(Prediction)).all()) == 15

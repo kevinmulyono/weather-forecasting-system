@@ -14,7 +14,7 @@ from app.database import get_engine
 from app.models import City
 from app.schemas.forecast import ForecastResponse, InternalUpdateResponse
 from ml.src.features import CITY_LIST
-from app.services.weather import forecast
+from app.services.weather import forecast, refresh_daily_weather
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -62,6 +62,7 @@ def trigger_scheduled_update(request: Request, x_scheduler_secret: str | None = 
     with transaction() as session:
         for name in CITY_LIST:
             city = find_city(session, name)
-            forecast(session, city, 3, getattr(request.app.state, "get_recent_weather", None))
+            refresh_daily_weather(session, city)
+            forecast(session, city, 3)
             updated.append(city.name)
-    return InternalUpdateResponse(status="ok", updated_cities=updated, message="Daily forecasts saved.")
+    return InternalUpdateResponse(status="ok", updated_cities=updated, message="Daily weather and forecasts saved.")

@@ -10,6 +10,34 @@ from app.schemas.forecast import ForecastResponse
 from sqlmodel import Session, select
 
 from app.models import City, Prediction, WeatherDaily
+from app.services.open_meteo import fetch_daily_weather
+
+
+def refresh_daily_weather(session: Session, city: City) -> int:
+    """Validate and upsert daily weather; the caller owns commit and rollback."""
+    if city.id is None:
+        raise ValueError("City must have a stored ID before refreshing weather.")
+    history = fetch_daily_weather(city)
+    fetched_at = datetime.now(timezone.utc)
+    rows = [
+        dict(row, city_id=city.id, source="open_meteo_forecast", fetched_at=fetched_at)
+        for row in history
+    ]
+    sqlite = session.get_bind().dialect.name == "sqlite"
+    stmt = (sqlite_insert if sqlite else pg_insert)(WeatherDaily).values(rows)
+    conflict = (
+        {"index_elements": ["city_id", "date"]}
+        if sqlite else {"constraint": "uq_weather_daily_city_date"}
+    )
+    updates = {
+        key: stmt.excluded[key]
+        for key in [*RAW_WEATHER_COLS, "source", "fetched_at"]
+    }
+    session.scalars(
+        stmt.on_conflict_do_update(**conflict, set_=updates).returning(WeatherDaily),
+        execution_options={"populate_existing": True},
+    ).all()
+    return len(rows)
 
 
 def get_recent_weather(session: Session, city: City):
