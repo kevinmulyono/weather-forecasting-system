@@ -1,14 +1,16 @@
 import type { ReactNode } from "react";
 import type { TodaySummary } from "../types/forecast";
 import { todayMeta } from "../lib/weather";
-import { fmtHumidity, fmtMm, fmtPressure, fmtWind, formatShortDate, formatWeekday } from "../lib/format";
+import { dayDiff, fmtHumidity, fmtMm, fmtPressure, fmtWind, formatShortDate, formatWeekday, todayInTz } from "../lib/format";
 import { useTempUnit } from "../lib/units";
 import { IconDrop, IconGauge, IconUmbrella, IconWind, WeatherIcon } from "./Icons";
 
 /** F-02: Ringkasan Cuaca Hari Ini (data harian dari GET /weather/{city}). */
-export function TodaySummaryCard({ today, tz }: { today: TodaySummary; tz: string }) {
+export function TodaySummaryCard({ today, tz, timezone }: { today: TodaySummary; tz: string; timezone: string }) {
   const { t, fmt, symbol } = useTempUnit();
   const meta = todayMeta(today.precipitation_mm);
+  // Backend memakai data terakhir (maks. 14 hari lalu) kalau update harian belum jalan hari ini.
+  const staleDays = dayDiff(todayInTz(timezone), today.date);
   const [whole, dec] = t(today.temperature_mean).toFixed(1).split(".");
 
   return (
@@ -28,9 +30,14 @@ export function TodaySummaryCard({ today, tz }: { today: TodaySummary; tz: strin
       <div className="relative flex flex-col gap-6 md:flex-row md:justify-between">
         <div className="min-w-0">
           <h2 className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/10 px-3 py-1.5 text-xs font-medium text-ink">
-            <span className="h-2 w-2 rounded-full bg-chart-green" aria-hidden="true" />
+            <span className={`h-2 w-2 rounded-full ${staleDays > 0 ? "bg-accent" : "bg-chart-green"}`} aria-hidden="true" />
             Ringkasan Cuaca Hari Ini
           </h2>
+          {staleDays > 0 && (
+            <p className="mt-2 text-[11px] font-medium text-accent-soft">
+              Data terbaru per {today.date} ({staleDays} hari lalu) · menunggu update harian
+            </p>
+          )}
 
           <div className="mt-3 flex items-start" aria-label={`Suhu rata-rata ${fmt(today.temperature_mean)}${symbol.slice(1)}`}>
             <span className="text-[96px] font-light leading-none tracking-[-0.06em] text-ink md:text-[120px]">{whole}</span>

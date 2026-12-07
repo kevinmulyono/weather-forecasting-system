@@ -49,7 +49,14 @@ export type DashboardState =
   | { status: "loading"; slow: boolean }
   | { status: "not_found"; error: ApiError }
   | { status: "error"; error: Error }
-  | { status: "success"; weather: WeatherResponse; forecast: ForecastResponse; refreshingForecast: boolean };
+  | {
+      status: "success";
+      weather: WeatherResponse;
+      /** null kalau /forecast gagal (mis. riwayat belum cukup 14 hari) — ringkasan hari ini tetap tampil. */
+      forecast: ForecastResponse | null;
+      forecastError: Error | null;
+      refreshingForecast: boolean;
+    };
 
 /** Lama loading sebelum menampilkan pesan cold start. */
 const SLOW_MS = 4000;
@@ -71,18 +78,25 @@ export function useDashboard(city: string, days: number): DashboardState & { ret
     return () => clearTimeout(t);
   }, [loading, city, reloadKey]);
 
-  const err = weather.error ?? forecast.error;
-  if (err) {
-    if (err instanceof ApiError && err.kind === "not_found") return { status: "not_found", error: err, retry };
-    return { status: "error", error: err, retry };
-  }
+  const isNotFound = (e: Error | null): e is ApiError => e instanceof ApiError && e.kind === "not_found";
+  if (isNotFound(weather.error)) return { status: "not_found", error: weather.error, retry };
+  if (isNotFound(forecast.error)) return { status: "not_found", error: forecast.error, retry };
+  // Tanpa /weather tidak ada yang bisa ditampilkan → error penuh.
+  if (weather.error) return { status: "error", error: weather.error, retry };
 
-  // Data kota baru belum ada → skeleton. Kalau hanya horizon yang berubah, tampilkan data lama.
   const w = weather.data;
   const f = forecast.data;
   const sameCity = (name?: string) => !!name && name.toLowerCase() === city.toLowerCase();
-  if (w && f && sameCity(w.location.city) && sameCity(f.location.city)) {
-    return { status: "success", weather: w, forecast: f, refreshingForecast: forecast.status === "loading", retry };
+
+  if (w && sameCity(w.location.city)) {
+    // /forecast gagal → ringkasan hari ini & riwayat tetap tampil; bagian prakiraan diberi pesan + coba lagi.
+    if (forecast.error) {
+      return { status: "success", weather: w, forecast: null, forecastError: forecast.error, refreshingForecast: false, retry };
+    }
+    // Kalau hanya horizon yang berubah, tampilkan prakiraan lama sambil memuat.
+    if (f && sameCity(f.location.city)) {
+      return { status: "success", weather: w, forecast: f, forecastError: null, refreshingForecast: forecast.status === "loading", retry };
+    }
   }
   return { status: "loading", slow, retry };
 }

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useCities, useDashboard } from "./hooks/useForecast";
 import { DEFAULT_CITY, findCity, tzLabel, type Horizon } from "./lib/cities";
 import { isMockMode } from "./lib/api";
-import { formatTimeInTz } from "./lib/format";
+import { formatTimeInTz, todayInTz } from "./lib/format";
 import { TempUnitProvider } from "./lib/units";
 import { Sidebar, BottomNav } from "./components/Sidebar";
 import { Header } from "./components/Header";
@@ -13,6 +13,8 @@ import { CityList } from "./components/CityList";
 import { ActualVsPredictedChart, HumidityChart, RainChart, TemperatureChart } from "./components/charts/ForecastCharts";
 import { ModelInfoCard } from "./components/ModelInfoCard";
 import { EmptyState, ErrorState, LoadingState } from "./components/States";
+import { IconRefresh } from "./components/Icons";
+import type { City, ForecastResponse, WeatherResponse } from "./types/forecast";
 
 export default function App() {
   return (
@@ -43,8 +45,8 @@ function Dashboard() {
           cities={cities}
           timezone={timezone}
           onSelectCity={setCity}
-          modelInfo={result.status === "success" ? result.forecast.model_info : null}
-          modelStatus={modelStatus}
+          modelInfo={result.status === "success" ? (result.forecast?.model_info ?? null) : null}
+          modelStatus={result.status === "success" && !result.forecast ? "offline" : modelStatus}
         />
 
         {isMockMode && (
@@ -60,46 +62,19 @@ function Dashboard() {
         {result.status === "not_found" && <EmptyState city={city} cities={cities} onPick={setCity} message={result.error.message} />}
 
         {result.status === "success" && (
-          <>
-            <div className="grid gap-5 lg:grid-cols-3">
-              <div className="lg:col-span-2">
-                <TodaySummaryCard today={result.weather.today} tz={tzLabel(timezone)} />
-              </div>
-              {result.forecast.forecast[0] ? (
-                <NextDayCard day={result.forecast.forecast[0]} today={result.weather.today} modelInfo={result.forecast.model_info} />
-              ) : (
-                <EmptyForecastNote />
-              )}
-            </div>
-
-            <div className="grid gap-5 lg:grid-cols-3">
-              <div className="lg:col-span-2">
-                {result.forecast.forecast.length > 0 ? (
-                  <ForecastList
-                    days={result.forecast.forecast}
-                    today={result.weather.today.date}
-                    modelInfo={result.forecast.model_info}
-                    horizon={horizon}
-                    onHorizonChange={setHorizon}
-                    refreshing={result.refreshingForecast}
-                  />
-                ) : (
-                  <EmptyForecastNote />
-                )}
-              </div>
-              <CityList cities={cities} selected={city} onSelect={setCity} />
-            </div>
-
-            <div className="grid gap-5 xl:grid-cols-3">
-              <TemperatureChart history={result.weather.recent_history} today={result.weather.today} forecast={result.forecast.forecast} />
-              <RainChart history={result.weather.recent_history} today={result.weather.today} forecast={result.forecast.forecast} />
-              <HumidityChart history={result.weather.recent_history} today={result.weather.today} forecast={result.forecast.forecast} />
-            </div>
-
-            <ActualVsPredictedChart history={result.weather.recent_history} />
-
-            <ModelInfoCard forecast={result.forecast} weather={result.weather} />
-          </>
+          <SuccessView
+            weather={result.weather}
+            forecast={result.forecast}
+            forecastError={result.forecastError}
+            refreshing={result.refreshingForecast}
+            timezone={timezone}
+            horizon={horizon}
+            onHorizonChange={setHorizon}
+            cities={cities}
+            city={city}
+            onSelectCity={setCity}
+            onRetry={result.retry}
+          />
         )}
       </main>
 
@@ -108,10 +83,80 @@ function Dashboard() {
   );
 }
 
-function EmptyForecastNote() {
+interface SuccessProps {
+  weather: WeatherResponse;
+  forecast: ForecastResponse | null;
+  forecastError: Error | null;
+  refreshing: boolean;
+  timezone: string;
+  horizon: Horizon;
+  onHorizonChange: (h: Horizon) => void;
+  cities: City[];
+  city: string;
+  onSelectCity: (c: string) => void;
+  onRetry: () => void;
+}
+
+function SuccessView({ weather, forecast, forecastError, refreshing, timezone, horizon, onHorizonChange, cities, city, onSelectCity, onRetry }: SuccessProps) {
+  const days = forecast?.forecast ?? [];
+  // Label "Besok/Lusa" relatif terhadap tanggal sebenarnya di zona waktu kota, bukan tanggal data terakhir.
+  const realToday = todayInTz(timezone);
+  const unavailable = <ForecastUnavailable message={forecastError?.message} onRetry={forecastError ? onRetry : undefined} />;
+
   return (
-    <div className="glass-card flex h-full items-center justify-center p-6 text-center text-xs text-ink-muted">
-      Model belum mengirim prakiraan untuk kota ini.
+    <>
+      <div className="grid gap-5 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          <TodaySummaryCard today={weather.today} tz={tzLabel(timezone)} timezone={timezone} />
+        </div>
+        {forecast && days[0] ? <NextDayCard day={days[0]} today={weather.today} refDate={realToday} modelInfo={forecast.model_info} /> : unavailable}
+      </div>
+
+      <div className="grid gap-5 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          {forecast && days.length > 0 ? (
+            <ForecastList
+              days={days}
+              today={realToday}
+              modelInfo={forecast.model_info}
+              horizon={horizon}
+              onHorizonChange={onHorizonChange}
+              refreshing={refreshing}
+            />
+          ) : (
+            unavailable
+          )}
+        </div>
+        <CityList cities={cities} selected={city} onSelect={onSelectCity} />
+      </div>
+
+      <div className="grid gap-5 xl:grid-cols-3">
+        <TemperatureChart history={weather.recent_history} today={weather.today} forecast={days} />
+        <RainChart history={weather.recent_history} today={weather.today} forecast={days} />
+        <HumidityChart history={weather.recent_history} today={weather.today} forecast={days} />
+      </div>
+
+      <ActualVsPredictedChart history={weather.recent_history} />
+
+      <ModelInfoCard forecast={forecast} weather={weather} />
+    </>
+  );
+}
+
+function ForecastUnavailable({ message, onRetry }: { message?: string; onRetry?: () => void }) {
+  return (
+    <div className="glass-card flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
+      <p className="text-[13px] font-semibold text-ink">Prakiraan ML belum tersedia</p>
+      <p className="max-w-xs text-xs leading-relaxed text-ink-muted">{message ?? "Model belum mengirim prakiraan untuk kota ini."}</p>
+      {onRetry && (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-semibold text-ink hover:bg-white/15"
+        >
+          <IconRefresh size={14} /> Coba lagi
+        </button>
+      )}
     </div>
   );
 }

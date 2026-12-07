@@ -3,13 +3,12 @@ import { tzLabel } from "../lib/cities";
 import { Card } from "./Card";
 import { IconCpu } from "./Icons";
 
-export function ModelInfoCard({ forecast, weather }: { forecast: ForecastResponse; weather: WeatherResponse }) {
-  const { model_info } = forecast;
+export function ModelInfoCard({ forecast, weather }: { forecast: ForecastResponse | null; weather: WeatherResponse }) {
   const { location } = weather;
-  const days = forecast.forecast;
+  const days = forecast?.forecast ?? [];
   const items = [
-    { label: "Model", value: model_info.name },
-    { label: "Versi", value: model_info.version },
+    { label: "Model", value: forecast?.model_info.name ?? "–" },
+    { label: "Versi", value: forecast?.model_info.version ?? "–" },
     { label: "Koordinat", value: `${location.latitude.toFixed(4)}, ${location.longitude.toFixed(4)}` },
     { label: "Zona waktu", value: `${location.timezone} (${tzLabel(location.timezone)})` },
     { label: "Rentang prakiraan", value: days.length ? `${days[0].date} → ${days[days.length - 1].date}` : "–" },
