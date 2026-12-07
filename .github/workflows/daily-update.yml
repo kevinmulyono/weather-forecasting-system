@@ -1,0 +1,23 @@
+name: Daily forecast update
+on:
+  schedule:
+    - cron: "0 23 * * *"
+  workflow_dispatch:
+
+permissions: {}
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Refresh forecasts
+        env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          SCHEDULER_SECRET: ${{ secrets.SCHEDULER_SECRET }}
+        run: |
+          test -n "$BACKEND_URL" || { echo "::error::Missing BACKEND_URL"; exit 1; }
+          test -n "$SCHEDULER_SECRET"
+          curl --proto '=https' --fail-with-body --show-error --silent \
+            --max-time 120 --retry 1 --request POST \
+            --header "X-Scheduler-Secret: $SCHEDULER_SECRET" \
+            "${BACKEND_URL%/}/internal/update"

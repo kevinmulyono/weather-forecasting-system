@@ -1,0 +1,7 @@
+horizon,stage1_cls,stage2_reg,CV_RainOnly_MAE,Test_TwoStage_MAE,Test_TwoStage_RMSE,selected
+t+1,LogisticRegression_Tuned,Ridge,6.649,4.626,7.161,False
+t+1,LogisticRegression_Tuned,Ridge_Log1p,6.439,4.145,7.107,True
+t+2,LogisticRegression_Tuned,Ridge,6.934,4.953,7.307,False
+t+2,LogisticRegression_Tuned,Ridge_Log1p,6.684,4.378,7.181,True
+t+3,LogisticRegression_Tuned,LightGBM_Tuned,7.057,5.135,7.455,False
+t+3,LogisticRegression_Tuned,Ridge_Log1p,6.825,4.451,7.192,True
