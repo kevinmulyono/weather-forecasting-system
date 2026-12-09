@@ -3,8 +3,8 @@
 Aplikasi web prakiraan cuaca harian (**1–3 hari ke depan**) untuk **5 kota besar di Indonesia** (Jakarta, Bandung, Surabaya, Medan, Makassar) yang prediksinya dihasilkan oleh **model Machine Learning buatan sendiri** — bukan sekadar meneruskan data dari API pihak ketiga.
 
 ## Live Demo & Dokumentasi
-- **Frontend Dashboard (Vercel):** `[isi link demo setelah deploy]`
-- **Backend API & Swagger Docs (Render/Railway):** `[isi link API setelah deploy]/docs`
+- **Frontend Dashboard (Vercel):** https://weather-forecasting-system-9a2d.vercel.app/
+- **Backend API & Swagger Docs (Render):** https://weather-forecasting-system-3ym7.onrender.com/docs
 - **Spesifikasi Kontrak Model:** [docs/model_io.md](docs/model_io.md)
 - **Laporan Evaluasi Lengkap:** [ml/reports/evaluasi_model.md](ml/reports/evaluasi_model.md)
 
