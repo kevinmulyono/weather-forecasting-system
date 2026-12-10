@@ -1,0 +1,13 @@
+target,model,CV_Score,Test_Primary,Test_Secondary,Metric,Baseline,Beats_Baseline
+temperature,Ridge,1.2056,1.2049,1.5573,MAE / RMSE,1.3263,True
+temperature,HistGB,0.9379,1.0325,1.325,MAE / RMSE,1.3263,True
+temperature,LightGBM,0.9405,1.0196,1.3095,MAE / RMSE,1.3263,True
+cloud_cover,Ridge,19.7206,25.4304,30.7339,MAE / RMSE,27.435,True
+cloud_cover,HistGB,19.055,26.622,32.9253,MAE / RMSE,27.435,True
+cloud_cover,LightGBM,18.9323,26.6657,32.9604,MAE / RMSE,27.435,True
+rain_probability,LogReg,0.6199,0.6616,0.4769,PR-AUC / F1 (Brier=0.1486),0.6559,True
+rain_probability,HistGB,0.6224,0.6575,0.5471,PR-AUC / F1 (Brier=0.1430),0.6559,True
+rain_probability,LightGBM,0.622,0.6541,0.5497,PR-AUC / F1 (Brier=0.1428),0.6559,False
+precipitation_mm,Ridge_Log1p,0.996,0.5412,1.5322,MAE / RMSE (No MAPE),0.7805,True
+precipitation_mm,HistGB_Log1p,0.9901,0.5467,1.5347,MAE / RMSE (No MAPE),0.7805,True
+precipitation_mm,LightGBM_Log1p,0.9914,0.5504,1.5315,MAE / RMSE (No MAPE),0.7805,True
